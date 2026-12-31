@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Documents</title>
+<meta name="claude:search" content="My Documents is a sample Bangla word processor for phones. Write on A4-like pages, move pictures, put text over them, add tables and comments.">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--desk:#dfe6ee;--bar:#17456b;--ink:#14212b;--panel:#fff;--mark:#ffb000;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--desk:#101820;--bar:#0d2b45;--panel:#1c2832;--ink:#e8eef3}}
+:root[data-theme=dark]{--desk:#101820;--bar:#0d2b45;--panel:#1c2832;--ink:#e8eef3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:15px 'Noto Sans Bengali',sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0);z-index:20;background:var(--bar);color:#fff}
+h1{font-size:18px;margin:0;padding:8px 12px}
+#tools{padding-top:8px!important;display:flex;gap:6px;overflow-x:auto;padding:0 8px 8px}
+#menus{display:flex;overflow-x:auto}#menus button{background:none;color:#fff;border-radius:0;border-bottom:3px solid transparent}#menus button.on{border-color:var(--mark)}#tools{background:#0003}#tools button{padding:5px 10px}#sheet input{font:inherit;width:100%}
+#doc{counter-reset:pg}.page{counter-increment:pg}.nums .page::after{content:counter(pg,bengali);position:absolute;bottom:2%;width:100%;text-align:center}
+button,select,.btn{font:inherit;border:0;border-radius:6px;background:var(--panel);color:var(--ink);padding:6px 11px;white-space:nowrap}
+.page{width:min(95vw,595px);aspect-ratio:210/297;margin:14px auto;background:#fff;color:#111;position:relative;overflow:hidden}
+.text{position:absolute;inset:7% 8%;overflow:hidden;outline:0;z-index:2;line-height:1.7;word-break:keep-all;overflow-wrap:break-word}
+.text p,.text div{margin:0 0 6px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}td{border:1px solid #444;padding:3px 6px}
+.pic{position:absolute;z-index:3;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.pic.behind{z-index:1}.pic.moving{z-index:6;outline:2px dashed var(--mark);opacity:.85}
+.pin{position:absolute;right:2px;z-index:4;background:var(--mark);padding:0 5px}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);box-shadow:0 -3px 14px #0005;padding:12px 12px calc(12px + env(safe-area-inset-bottom,0));display:none;flex-wrap:wrap;gap:8px}
+#sheet button{border:1px solid #8886}#sheet p,#sheet textarea{width:100%;margin:0;font:inherit}
+</style>
+</head>
+<body>
+<header><h1>My Documents</h1><nav id="menus"></nav><div id="tools"></div></header>
+<input type="file" id="file" accept="image/*" hidden>
+</header>
+<main id="doc"></main>
+<div id="sheet"></div>
+<script>
+const doc=document.getElementById('doc'),sheet=document.getElementById('sheet');
+let cur,range,moving;
+function addPage(after){const p=document.createElement('section');p.className='page';p.innerHTML='<div class="text" contenteditable="true"><p><br></p></div>';after?after.after(p):doc.append(p);return p}
+const first=addPage();cur=first.firstChild;
+cur.innerHTML='<p style="text-align:center"><b>আমার প্রথম ডকুমেন্ট</b></p><p>এখানে ট্যাপ করে বাংলায় লিখুন। পেজ ভরে গেলে লেখা নিজে থেকেই পরের পেজে চলে যাবে।</p><p>উপরের মেনু থেকে ছবি, টেবিল ও মন্তব্য যোগ করুন। ছবিতে চেপে ধরলে এডিট অপশন আসবে।</p>';
+document.addEventListener('selectionchange',()=>{const s=getSelection();if(!s.rangeCount)return;const n=s.anchorNode,t=(n.nodeType==1?n:n.parentElement).closest('.text');if(t){cur=t;range=s.getRangeAt(0).cloneRange()}});
+function restore(){cur.focus({preventScroll:true});if(range){const s=getSelection();s.removeAllRanges();s.addRange(range)}}
+function cmd(c,v){restore();document.execCommand(c,false,v);flow()}
+const over=t=>t.scrollHeight>t.clientHeight+1;
+function flow(){
+ const caret=document.activeElement;let mark;
+ const s=getSelection();
+ if(s.rangeCount&&caret.classList&&caret.classList.contains('text')&&over(caret)){mark=document.createElement('span');mark.id='caret';s.getRangeAt(0).insertNode(mark)}
+ for(let i=0;i<doc.children.length&&i<50;i++){
+  const page=doc.children[i],t=page.firstChild;if(!over(t))continue;
+  const next=(page.nextElementSibling||addPage(page)).firstChild;
+  if(next.textContent===''&&!next.querySelector('table,#caret'))next.innerHTML='';
+  let cont;
+  while(over(t)){
+   const last=t.lastChild;if(!last)break;
+   const words=last.nodeName!='TABLE'&&[...last.childNodes].every(n=>n.nodeType==3||n.id=='caret');
+   if(words){
+    const m=last.querySelector&&last.querySelector('#caret');
+    const w=last.textContent.split(/(?<=\s)/);
+    if(w.length>1){
+     if(!cont){cont=last.cloneNode(false);next.prepend(cont)}
+     const moved=w.pop();cont.prepend(moved);last.textContent=w.join('');if(m)last.append(m);continue}
+   }
+   if(t.childNodes.length<2)break;
+   next.prepend(last);cont=null;
+  }
+  if(!next.childNodes.length)next.innerHTML='<p><br></p>';
+ }
+ if(mark){const m=document.getElementById('caret');if(m){const t=m.closest('.text');t.focus();const r=document.createRange();r.setStartBefore(m);r.collapse(true);s.removeAllRanges();s.addRange(r);m.remove();cur=t;range=r}}
+}
+let typing=false;
+doc.addEventListener('compositionstart',()=>typing=true);
+doc.addEventListener('compositionend',()=>{typing=false;flow()});
+doc.addEventListener('input',()=>{if(!typing)flow()});
+function open(html){sheet.innerHTML=html;sheet.style.display='flex'}
+const close=()=>sheet.style.display='none';
+file.onchange=()=>{const f=file.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.className='pic';i.src=r.result;i.draggable=false;i.style.cssText='left:20%;top:35%;width:55%';cur.parentElement.append(i);i.scrollIntoView({block:'center'})};r.readAsDataURL(f);file.value=''};
+function menu(img){
+ open(['বড় করুন','ছোট করুন','ঘোরান','লেখার পেছনে / সামনে','সরান','ঝাপসা / স্পষ্ট','উজ্জ্বল / সাধারণ','মুছুন','বন্ধ'].map(x=>'<button>'+x+'</button>').join(''));
+ [...sheet.children].forEach((b,n)=>b.onclick=()=>{const s=img.style,w=parseFloat(s.width);
+  if(n==0)s.width=Math.min(100,w+8)+'%';
+  if(n==1)s.width=Math.max(10,w-8)+'%';
+  if(n==2){img.dataset.r=(+img.dataset.r||0)+90;s.transform='rotate('+img.dataset.r+'deg)'}
+  if(n==3)img.classList.toggle('behind');
+  if(n==4){moving=img;img.classList.add('moving');close()}
+  if(n==5)s.opacity=s.opacity?'':'0.4';
+  if(n==6)s.filter=s.filter?'':'brightness(1.3)';
+  if(n==7){img.remove();close()}
+  if(n==8)close()})
+}
+doc.addEventListener('pointerdown',e=>{
+ const page=e.target.closest('.page');if(!page)return;
+ const hit=[...page.querySelectorAll('.pic')].reverse().find(i=>{const r=i.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
+ const img=moving||hit;if(!img)return;
+ const direct=moving||e.target===img;
+ const x=e.clientX,y=e.clientY,l=img.offsetLeft,t=img.offsetTop,box=img.parentElement;let moved=false;
+ const timer=setTimeout(()=>{if(!moved){menu(img);document.activeElement.blur()}},550);
+ const move=ev=>{const dx=ev.clientX-x,dy=ev.clientY-y;if(Math.hypot(dx,dy)<8)return;moved=true;clearTimeout(timer);if(direct){img.style.left=(l+dx)/box.clientWidth*100+'%';img.style.top=(t+dy)/box.clientHeight*100+'%'}};
+ const up=()=>{clearTimeout(timer);removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(moving&&moved){moving.classList.remove('moving');moving=null}};
+ addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+});
+doc.addEventListener('touchmove',e=>{if(moving)e.preventDefault()},{passive:false});
+doc.addEventListener('contextmenu',e=>{if(e.target.classList.contains('pic'))e.preventDefault()});
+function ask(label,fields,done){open('<p></p>'+fields.map(()=>'<input>').join('')+'<button>ঠিক আছে</button><button>বন্ধ</button>');sheet.children[0].textContent=label;const i=[...sheet.querySelectorAll('input')];i.forEach((x,n)=>x.placeholder=fields[n]);const [ok,no]=sheet.querySelectorAll('button');no.onclick=close;ok.onclick=()=>{close();done(...i.map(x=>x.value))}}
+const note=m=>{open('<p></p><button>বন্ধ</button>');sheet.children[0].textContent=m;sheet.children[1].onclick=close};
+function comment(){const page=cur.parentElement;let top=40;if(range){const r=range.getBoundingClientRect();if(r.height)top=r.top-page.getBoundingClientRect().top}
+ ask('মন্তব্য',['মন্তব্য লিখুন'],v=>{if(!v.trim())return;const b=document.createElement('button');b.className='pin';b.textContent='💬';b.dataset.v=v;b.style.top=top/page.clientHeight*100+'%';page.append(b)})}
+doc.addEventListener('click',e=>{const b=e.target.closest('.pin');if(!b)return;open('<p></p><button>মুছুন</button><button>বন্ধ</button>');const [p,d,c]=sheet.children;p.textContent=b.dataset.v;d.onclick=()=>{b.remove();close()};c.onclick=close});
+const table=()=>ask('টেবিল',['সারি (যেমন ৩)','কলাম (যেমন ৩)'],(r,c)=>{const n=v=>Math.min(20,parseInt(v.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)))||3);cmd('insertHTML','<table>'+('<tr>'+'<td><br></td>'.repeat(Math.min(8,n(c)))+'</tr>').repeat(n(r))+'</table><p><br></p>')});
+function cell(fn){const n=range&&range.startContainer,td=n&&(n.nodeType==1?n:n.parentElement).closest('td');if(!td)return note('আগে টেবিলের একটি ঘরে ট্যাপ করুন।');fn(td,td.parentElement,td.closest('table'),td.cellIndex);flow()}
+const newRow=tr=>{const x=tr.cloneNode(true);[...x.cells].forEach(c=>c.innerHTML='<br>');return x};
+const pageStyle=(ratio,m)=>doc.querySelectorAll('.page').forEach(p=>{if(ratio)p.style.aspectRatio=ratio;if(m)p.firstChild.style.inset=m});
+const save=()=>{try{localStorage.setItem('mydoc',doc.innerHTML);note('এই ফোনের ব্রাউজারে সেভ হয়েছে।')}catch(e){note('সেভ হয়নি। ছবি বেশি বড় হতে পারে।')}};
+function load(){let h;try{h=localStorage.getItem('mydoc')}catch(e){}if(!h)return note('আগে সেভ করা কিছু নেই।');doc.innerHTML=h;cur=doc.querySelector('.text');range=null;close()}
+function blank(){open('<p>নতুন ডকুমেন্ট খুলবেন? সেভ না করা লেখা মুছে যাবে।</p><button>হ্যাঁ</button><button>না</button>');const [,y,n]=sheet.children;n.onclick=close;y.onclick=()=>{doc.innerHTML='';cur=addPage().firstChild;range=null;close()}}
+function replace(){ask('খুঁজে বদলান',['যা খুঁজবেন','যা বসাবেন'],(a,b)=>{if(!a)return;let n=0;doc.querySelectorAll('.text').forEach(t=>{const w=document.createTreeWalker(t,4);let x;while(x=w.nextNode()){const p=x.data.split(a);if(p.length>1){n+=p.length-1;x.data=p.join(b)}}});flow();note(n+' টি জায়গায় বদলানো হয়েছে।')})}
+const c=(label,name,v)=>[label,()=>cmd(name,v)];
+const M={
+File:[['নতুন',blank],['সেভ',save],['সেভ করা খুলুন',load],['A4 সাইজ',()=>pageStyle('210/297')],['Letter সাইজ',()=>pageStyle('216/279')],['Legal সাইজ',()=>pageStyle('216/356')],['সরু মার্জিন',()=>pageStyle(0,'4% 5%')],['সাধারণ মার্জিন',()=>pageStyle(0,'7% 8%')],['চওড়া মার্জিন',()=>pageStyle(0,'10% 14%')]],
+Edit:[c('আনডু','undo'),c('রিডু','redo'),c('কাট','cut'),c('কপি','copy'),c('সব সিলেক্ট','selectAll'),c('মুছুন','delete'),['খুঁজে বদলান',replace]],
+Insert:[['ছবি',()=>file.click()],['টেবিল',table],['মন্তব্য',comment],['নতুন পেজ',()=>{cur=addPage(cur.parentElement).firstChild;range=null;cur.focus()}],['পেজ নম্বর',()=>doc.classList.toggle('nums')],['আজকের তারিখ',()=>cmd('insertText',new Date().toLocaleDateString('bn-BD'))],c('দাগ টানুন','insertHorizontalRule'),c('৳','insertText','৳'),c('।','insertText','।')],
+Format:[c('B','bold'),c('I','italic'),c('U','underline'),c('কাটা দাগ','strikeThrough'),c('ছোট লেখা','fontSize',2),c('সাধারণ','fontSize',3),c('বড়','fontSize',5),c('শিরোনাম','fontSize',6),c('লাল','foreColor','#c00000'),c('নীল','foreColor','#1f4e9c'),c('কালো','foreColor','#111111'),c('হলুদ হাইলাইট','hiliteColor','#fff176'),c('বামে','justifyLeft'),c('মাঝে','justifyCenter'),c('ডানে','justifyRight'),c('সমান','justifyFull'),c('• তালিকা','insertUnorderedList'),c('১. তালিকা','insertOrderedList'),c('ইনডেন্ট বাড়ান','indent'),c('ইনডেন্ট কমান','outdent'),['ঘন লাইন',()=>{cur.style.lineHeight=1.3;flow()}],['ফাঁকা লাইন',()=>{cur.style.lineHeight=2.2;flow()}],c('ফরম্যাট মুছুন','removeFormat'),c('x²','superscript'),c('x₂','subscript')],
+Table:[['নতুন টেবিল',table],['নিচে সারি',()=>cell((d,r)=>r.after(newRow(r)))],['উপরে সারি',()=>cell((d,r)=>r.before(newRow(r)))],['ডানে কলাম',()=>cell((d,r,t,i)=>[...t.rows].forEach(x=>x.cells[i].insertAdjacentHTML('afterend','<td><br></td>')))],['সারি মুছুন',()=>cell((d,r)=>r.remove())],['কলাম মুছুন',()=>cell((d,r,t,i)=>[...t.rows].forEach(x=>x.cells[i]?.remove()))],['ঘরে রং',()=>cell(d=>d.style.background=d.style.background?'':'#cfe3ff')],['টেবিল মুছুন',()=>cell((d,r,t)=>t.remove())]]};
+for(const name in M){const m=document.createElement('button');m.textContent=name;menus.append(m);m.onpointerdown=e=>e.preventDefault();m.onclick=()=>{[...menus.children].forEach(x=>x.classList.toggle('on',x==m));tools.replaceChildren(...M[name].map(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onpointerdown=e=>e.preventDefault();b.onclick=f;return b}))}}
+menus.children[0].click();
+</script>
+<script src="extra.js"></script>
+</body>
+</html>
