@@ -257,3 +257,19 @@ function stampPicker(){
 }
 M.Insert=M.Insert.map(x=>x[0]=='মন্তব্য'?['মন্তব্য',comment]:x[0]=='আজকের তারিখ'?['তারিখ ও সময়',stampPicker]:x);
 fixNotes();menus.children[0].click();
+
+/* ---------- Drive থেকে রিস্টোর ---------- */
+function restoreFile(){
+  const i=document.createElement('input');
+  i.type='file';
+  i.onchange=async()=>{
+    const f=i.files[0]; if(!f)return;
+    const h=await f.text();
+    if(!h.includes('class="page'))return note('.mydoc ফাইল বাছাই করুন।');
+    doc.innerHTML=h; cur=doc.querySelector('.text');
+    range=null; fileName=''; fixNotes();
+  };
+  i.click();
+}
+M.File.splice(4,0,['Drive থেকে রিস্টোর',restoreFile]);
+menus.children[0].click();
