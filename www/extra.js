@@ -138,3 +138,42 @@ function exportWord(){
 }
 M.File.splice(2,0,['Word ফাইল বানান',exportWord]);
 menus.children[0].click();
+
+/* ---------- সেভ / সেভ এজ ---------- */
+let fileName='';
+const DIR={directory:'DOCUMENTS'};
+const FS=()=>window.Capacitor&&Capacitor.isNativePlatform()&&Capacitor.Plugins.Filesystem;
+const appOnly=()=>note('এই সুবিধা শুধু APK অ্যাপে কাজ করবে।');
+async function writeDoc(name){
+  const F=FS(); if(!F)return appOnly();
+  try{
+    const blob=buildDocx();
+    const data=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(blob)});
+    await F.writeFile({...DIR,path:'MyDocuments/'+name+'.docx',data,recursive:true});
+    await F.writeFile({...DIR,path:'MyDocuments/'+name+'.mydoc',data:doc.innerHTML,encoding:'utf8',recursive:true});
+    fileName=name; note('সেভ হয়েছে: Documents/MyDocuments/'+name+'.docx');
+  }catch(e){note('সেভ হয়নি: '+e.message)}
+}
+const saveAs=()=>ask('কোন নামে সেভ করবেন?',['ফাইলের নাম'],v=>{const n=v.trim().replace(/[\\/:*?"<>|]/g,'');if(n)writeDoc(n)});
+const quickSave=()=>fileName?writeDoc(fileName):saveAs();
+async function openDoc(){
+  const F=FS(); if(!F)return appOnly();
+  try{
+    const {files}=await F.readdir({...DIR,path:'MyDocuments'});
+    const list=files.map(f=>f.name).filter(n=>n.endsWith('.mydoc'));
+    if(!list.length)return note('সেভ করা কোনো ফাইল নেই।');
+    options([...list.map(n=>[n.slice(0,-6),async()=>{
+      try{
+        const r=await F.readFile({...DIR,path:'MyDocuments/'+n,encoding:'utf8'});
+        doc.innerHTML=r.data; cur=doc.querySelector('.text'); range=null; fileName=n.slice(0,-6);
+      }catch(e){note('খোলা যায়নি: '+e.message)}
+    }]),['বন্ধ',close]]);
+  }catch(e){note('সেভ করা কোনো ফাইল পাওয়া যায়নি।')}
+}
+function newDoc(){
+  blank();
+  const yes=sheet.querySelector('button'),old=yes.onclick;
+  yes.onclick=()=>{old();fileName=''};
+}
+M.File=[['নতুন',newDoc],['সেভ',quickSave],['সেভ এজ',saveAs],['খুলুন',openDoc],...M.File.filter(x=>!['নতুন','সেভ','সেভ করা খুলুন'].includes(x[0]))];
+menus.children[0].click();
