@@ -17,7 +17,7 @@ doc.addEventListener('pointerdown',e=>{
       if(!range||!td.contains(range.startContainer)){range=document.createRange();range.selectNodeContents(td);range.collapse(false)}
       options([...M.Table.slice(1),['লেখা বোল্ড',()=>cmd('bold')],['লেখা মাঝে',()=>cmd('justifyCenter')],['বন্ধ',close]]);
     }else{
-      options([['কাট',()=>cmd('cut')],['কপি',()=>cmd('copy')],...M.Format,['মন্তব্য',comment],['বন্ধ',close]]);
+      options([['কাট',()=>cmd('cut')],['কপি',()=>cmd('copy')],...M.Format,['মন্তব্য',comment],['তারিখ-সময়',stampPicker],['বন্ধ',close]]);
       sheet.style.maxHeight='35vh';sheet.style.overflowY='auto';
     }
   },600);
@@ -101,14 +101,13 @@ function buildDocx(){
     const firstP=list.find(p=>p.end);
     if(pi)firstP.runs='<w:r><w:br w:type="page"/></w:r>'+firstP.runs;
     page.querySelectorAll('.pic').forEach(i=>firstP.runs+=picture(i));
-    page.querySelectorAll('.pin').forEach(pin=>{
-      const ps=list.filter(p=>p.end),p=ps.filter(p=>p.el.getBoundingClientRect().top<=pin.getBoundingClientRect().top+5).pop()||ps[0],id=notes.length;
-      notes.push('<w:comment w:id="'+id+'" w:author="My Documents"><w:p><w:r><w:t>'+esc(pin.dataset.v)+'</w:t></w:r></w:p></w:comment>');
-      p.runs='<w:commentRangeStart w:id="'+id+'"/>'+p.runs+'<w:commentRangeEnd w:id="'+id+'"/><w:r><w:commentReference w:id="'+id+'"/></w:r>';
+    page.querySelectorAll('.note').forEach(n=>{
+      const pt=v=>(v*k/20).toFixed(1)+'pt', sz=Math.round(parseFloat(getComputedStyle(n).fontSize)*k/10);
+      firstP.runs+='<w:r><w:pict><v:rect style="position:absolute;margin-left:'+pt(n.offsetLeft)+';margin-top:'+pt(n.offsetTop)+';width:'+pt(n.offsetWidth)+';height:'+pt(n.offsetHeight+8)+';z-index:251700000;mso-position-horizontal-relative:page;mso-position-vertical-relative:page" fillcolor="#fff3c4" strokecolor="#c98a00"><v:textbox inset="3pt,2pt,3pt,2pt"><w:txbxContent>'+n.textContent.split('\n').map(t=>'<w:p><w:r><w:rPr><w:rFonts w:cs="Nirmala UI"/><w:color w:val="111111"/><w:sz w:val="'+sz+'"/><w:szCs w:val="'+sz+'"/></w:rPr><w:t xml:space="preserve">'+esc(t)+'</w:t></w:r></w:p>').join('')+'</w:txbxContent></v:textbox></v:rect></w:pict></w:r>';
     });
     body+=list.map(p=>p.xml+p.runs+p.end).join('');
   });
-  const ns='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  const ns='xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
   const head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
   const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
   const rel=a=>head+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+a.map(([i,t,g])=>'<Relationship Id="'+i+'" Type="'+R+t+'" Target="'+g+'"/>').join('')+'</Relationships>';
@@ -165,7 +164,7 @@ async function openDoc(){
     options([...list.map(n=>[n.slice(0,-6),async()=>{
       try{
         const r=await F.readFile({...DIR,path:'MyDocuments/'+n,encoding:'utf8'});
-        doc.innerHTML=r.data; cur=doc.querySelector('.text'); range=null; fileName=n.slice(0,-6);
+        doc.innerHTML=r.data; fixNotes(); cur=doc.querySelector('.text'); range=null; fileName=n.slice(0,-6);
       }catch(e){note('খোলা যায়নি: '+e.message)}
     }]),['বন্ধ',close]]);
   }catch(e){note('সেভ করা কোনো ফাইল পাওয়া যায়নি।')}
@@ -195,3 +194,66 @@ function autoSave(){
 }
 doc.addEventListener('input',autoSave);
 addEventListener('pointerup',autoSave);
+
+/* ---------- কমেন্ট বক্স ---------- */
+document.head.insertAdjacentHTML('beforeend','<style>.note{position:absolute;z-index:5;width:40%;padding:3px 6px;background:#fff3c4;color:#111;border:1px solid #c98a00;border-radius:4px;font-size:calc(min(95vw,595px)*.027);line-height:1.4;white-space:pre-wrap;overflow-wrap:break-word;touch-action:none;user-select:none;-webkit-user-select:none}.note.moving{outline:2px dashed #c00}.stamp{font-size:.8em;color:#666}#sheet textarea{width:100%}</style>');
+function makeNote(page,text,left,top){
+  const d=document.createElement('div');d.className='note';d.textContent=text;d.style.left=left+'%';d.style.top=top+'%';page.append(d);return d;
+}
+function fixNotes(){doc.querySelectorAll('.pin').forEach(p=>{makeNote(p.parentElement,p.dataset.v,55,parseFloat(p.style.top)||5);p.remove()})}
+function writeBox(value,done){
+  open('<textarea rows="3" placeholder="মন্তব্য লিখুন"></textarea><button>ঠিক আছে</button><button>বন্ধ</button>');
+  const [ta,ok,no]=sheet.children;ta.value=value;ta.focus();no.onclick=close;
+  ok.onclick=()=>{const v=ta.value.trim();close();if(v){done(v);autoSave()}};
+}
+comment=function(){
+  const page=cur.parentElement;let top=10;
+  if(range){const r=range.getBoundingClientRect();if(r.height)top=(r.top-page.getBoundingClientRect().top)/page.clientHeight*100}
+  writeBox('',v=>makeNote(page,v,55,Math.max(0,Math.min(85,top))));
+};
+let movingNote=null;
+doc.addEventListener('pointerdown',e=>{
+  const n=movingNote||e.target.closest('.note'); if(!n||!e.target.closest('.page'))return;
+  e.stopPropagation();e.preventDefault();
+  const x=e.clientX,y=e.clientY,l=n.offsetLeft,t=n.offsetTop,p=n.parentElement;let moved=false;
+  const move=ev=>{
+    const dx=ev.clientX-x,dy=ev.clientY-y;if(!moved&&Math.hypot(dx,dy)<8)return;moved=true;
+    n.style.left=Math.max(0,Math.min(p.clientWidth-n.offsetWidth,l+dx))/p.clientWidth*100+'%';
+    n.style.top=Math.max(0,Math.min(p.clientHeight-n.offsetHeight,t+dy))/p.clientHeight*100+'%';
+  };
+  const end=ev=>{
+    removeEventListener('pointermove',move);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+    if(moved){n.classList.remove('moving');movingNote=null;autoSave();return}
+    if(ev.type=='pointercancel')return;
+    setTimeout(()=>options([
+      ['এডিট',()=>writeBox(n.textContent,v=>n.textContent=v)],
+      ['সরান',()=>{movingNote=n;n.classList.add('moving')}],
+      ['মুছুন',()=>{n.remove();autoSave()}],
+      ['বন্ধ',close]]),50);
+  };
+  addEventListener('pointermove',move);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+},true);
+doc.addEventListener('touchmove',e=>{if(movingNote)e.preventDefault()},{passive:false});
+
+/* ---------- তারিখ ও সময় ---------- */
+function stampPicker(){
+  if(!range)return note('আগে যে লাইনে দিতে চান সেখানে ট্যাপ করুন।');
+  const target=range.cloneRange(),box=cur;
+  open('<input type="datetime-local"><p><label><input type="checkbox" checked style="width:auto"> সময়সহ</label></p><button>এই লাইনে দিন</button><button>সিলেক্ট করা সব লাইনে</button><button>বন্ধ</button>');
+  const [when,time]=sheet.querySelectorAll('input'),[one,all,no]=sheet.querySelectorAll('button');
+  const now=new Date();when.value=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  no.onclick=close;
+  const put=many=>{
+    const d=new Date(when.value);if(isNaN(d))return;
+    const text=d.toLocaleString('bn-BD',time.checked?{dateStyle:'medium',timeStyle:'short'}:{dateStyle:'medium'});
+    const make=()=>{const x=document.createElement('span');x.className='stamp';x.textContent='  ['+text+']';return x};
+    let lines=[...box.querySelectorAll('p,div,li,td')].filter(b=>!b.querySelector('p,div,li,td')&&target.intersectsNode(b));
+    if(!many)lines=lines.slice(0,1);
+    if(lines.length)lines.forEach(b=>{const br=b.lastChild&&b.lastChild.nodeName=='BR'?b.lastChild:null;b.insertBefore(make(),br)});
+    else{target.collapse(false);target.insertNode(make())}
+    close();flow();autoSave();
+  };
+  one.onclick=()=>put(false);all.onclick=()=>put(true);
+}
+M.Insert=M.Insert.map(x=>x[0]=='মন্তব্য'?['মন্তব্য',comment]:x[0]=='আজকের তারিখ'?['তারিখ ও সময়',stampPicker]:x);
+fixNotes();menus.children[0].click();
