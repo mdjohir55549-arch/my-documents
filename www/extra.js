@@ -177,3 +177,21 @@ function newDoc(){
 }
 M.File=[['নতুন',newDoc],['সেভ',quickSave],['সেভ এজ',saveAs],['খুলুন',openDoc],...M.File.filter(x=>!['নতুন','সেভ','সেভ করা খুলুন'].includes(x[0]))];
 menus.children[0].click();
+
+/* ---------- অটো সেভ ---------- */
+let autoTimer;
+function autoSave(){
+  clearTimeout(autoTimer);
+  autoTimer=setTimeout(async()=>{
+    const F=FS(); if(!F||!fileName)return;
+    const path='MyDocuments/'+fileName;
+    try{
+      const blob=buildDocx();
+      const data=await new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(blob)});
+      await F.writeFile({...DIR,path:path+'.docx',data});
+      await F.writeFile({...DIR,path:path+'.mydoc',data:doc.innerHTML,encoding:'utf8'});
+    }catch(e){note('অটো সেভ হয়নি: '+e.message)}
+  },3000);
+}
+doc.addEventListener('input',autoSave);
+addEventListener('pointerup',autoSave);
